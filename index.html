@@ -58,12 +58,22 @@ dl div { min-width: 0; } dd { margin: 0; font-variant-numeric: tabular-nums; whi
 .bookEnd { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 12.5px; }
 .bookEnd::before, .bookEnd::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 #moves button:hover { background: var(--bg); } #moves .now, #moves .now:hover { background: var(--accent); color: var(--onAccent); }
+#past h2 { display: flex; gap: 10px; justify-content: space-between; align-items: center; font-size: 15px; margin: 0 0 6px; }
+#past select { max-width: 60%; font-size: 13px; padding: 2px 6px; }
+#pastList { max-height: 230px; overflow-y: auto; }
+#past table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+#past th { position: sticky; top: 0; background: var(--card); color: var(--soft); font-weight: 400; font-size: 12.5px; text-align: left; }
+#past th, #past td { padding: 3px 6px; }
+#past button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+#past tbody tr { cursor: pointer; } #past tbody tr:hover { background: var(--bg); }
+#past tr.now, #past tbody tr.now:hover { background: var(--accent); color: var(--onAccent); }
+#back { font: inherit; color: var(--onAccent); background: var(--accent); border: 0; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
 @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); padding: 8px 12px 20px; } header { padding: 12px; } dl { grid-template-columns: repeat(3, auto); } }
 </style>
 </head>
 <body>
 <div id="pieces" hidden></div>
-<header><h1 id="title">rMob live</h1><span id="info"></span><a href="/tables" style="color:var(--accent)">Tablebases</a><select id="files" aria-label="Game to watch"><option value="">Newest game</option></select></header>
+<header><h1 id="title">rMob live</h1><span id="info"></span><button id="back" hidden>Back to the live game</button><select id="files" aria-label="Game to watch"><option value="">Newest game</option></select></header>
 <div id="status" role="status"></div>
 <main>
   <section>
@@ -91,6 +101,10 @@ dl div { min-width: 0; } dd { margin: 0; font-variant-numeric: tabular-nums; whi
       <dl><div><dt>Depth</dt><dd class="depth"></dd></div><div><dt>Time</dt><dd class="time"></dd></div><div><dt>Nodes</dt><dd class="nodes"></dd></div><div><dt>Speed</dt><dd class="speed"></dd></div><div><dt>Syzygy</dt><dd class="syzygy"></dd></div><div><dt>rMob</dt><dd class="rmob"></dd></div></dl><div class="pv" tabindex="0"></div></div>
     <div class="card"><svg id="graph" viewBox="0 0 400 90" preserveAspectRatio="none" role="img" aria-label="Evaluation during the game, from White's side"></svg></div>
     <div class="card" id="moves"></div>
+    <div class="card" id="past" hidden>
+      <h2><span id="pastTitle"></span><select id="pastFiles" aria-label="File of completed games" hidden></select></h2>
+      <div id="pastList"><table><thead><tr><th>#</th><th>White – Black</th><th>Result</th><th>rMob</th><th id="pastKomi">Komi</th><th>Moves</th></tr></thead><tbody id="pastRows"></tbody></table></div>
+    </div>
   </aside>
 </main>
 <script src="view.js"></script>

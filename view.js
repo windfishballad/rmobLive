@@ -101,6 +101,7 @@ if (typeof document !== "undefined") (async () => {
   };
   let game = null, have = "", fens = [], accrual = [], at_ = 0, follow = true, flip = false;
   let chosen = "", base = 0, received = 0, failed = 0;
+  let past = 0, pastFile = "", pastHave = "", pastShown = "", asking = 0;   // past: number of the completed game shown, 0 = live
 
   $("pieces").innerHTML = await (await fetch("pieces.svg")).text();
 
@@ -260,11 +261,12 @@ if (typeof document !== "undefined") (async () => {
     document.title = (h.White || "?") + " – " + (h.Black || "?");
   }
   async function poll() {
+    if (past) return;
     try {
       const asked = chosen;
       const r = await fetch("game?name=" + encodeURIComponent(asked) + "&have=" + encodeURIComponent(have));
       const a = await r.json();
-      if (asked !== chosen) return;
+      if (asked !== chosen || past) return;
       if (r.ok) {
         failed = 0;
         const box = $("files"), names = ["", ...a.names];
@@ -283,7 +285,69 @@ if (typeof document !== "undefined") (async () => {
     }
   }
 
-  $("files").onchange = e => { chosen = e.target.value; have = ""; follow = true; poll(); };
+  // ---- Completed games ----
+  function markPast() {
+    $("back").hidden = !past;
+    for (const row of $("pastRows").children) {
+      const on = pastFile === pastShown && +row.dataset.number === past;
+      row.classList.toggle("now", on);
+      row.toggleAttribute("aria-current", on);
+    }
+  }
+  function drawPast(games) {
+    $("past").hidden = !games.length;
+    $("pastTitle").textContent = "Completed games (" + games.length + ")";
+    const komi = games.some(h => h.Komi);
+    $("pastKomi").hidden = !komi;
+    $("pastRows").replaceChildren(...games.map((h, i) => {
+      const row = document.createElement("tr"), open = document.createElement("button");
+      row.dataset.number = i + 1;
+      row.title = [h.Opening && h.Opening + (h.Variation ? ", " + h.Variation : ""), h.TerminationDetails].filter(Boolean).join(" · ");
+      open.textContent = (h.White || "?") + " – " + (h.Black || "?");
+      const cells = [i + 1, open, h.Result || "", h.RmobScore || ""];
+      if (komi) cells.push(h.Komi ? h.Komi + " " + (h.KomiResult || "") : "");
+      cells.push(h.PlyCount ? Math.ceil(h.PlyCount / 2) : "");
+      for (const c of cells) row.appendChild(document.createElement("td")).append(c);
+      row.onclick = () => showPast(i + 1);
+      return row;
+    }).reverse());                            // the last one first
+    markPast();
+  }
+  async function pollPast() {
+    try {
+      const asked = pastFile;
+      const r = await fetch("finished?file=" + encodeURIComponent(asked) + "&have=" + encodeURIComponent(pastHave));
+      const a = await r.json();
+      if (!r.ok || a.error || asked !== pastFile) return;
+      const box = $("pastFiles");
+      if (a.files.join("|") !== [...box.options].map(o => o.value).join("|"))
+        box.replaceChildren(...a.files.map(f => new Option(f.split("/").slice(-2).join("/"), f)));
+      box.hidden = a.files.length < 2;
+      box.value = pastFile = a.file;
+      pastHave = a.stamp;
+      if (a.games) drawPast(a.games);
+    } catch (e) { /* poll() tells that the connection is lost */ }
+  }
+  async function showPast(number) {
+    const file = pastFile, ticket = ++asking;
+    try {
+      const a = await (await fetch("finished-game?file=" + encodeURIComponent(file) + "&number=" + number)).json();
+      if (ticket !== asking) return;
+      if (a.error) { $("status").textContent = "Game " + number + " can't be shown: " + a.error; return; }
+      past = number; pastShown = file; follow = true;
+      setGame(a);
+      $("status").textContent = "Completed game " + number;
+      draw(); markPast();
+    } catch (e) { if (ticket === asking) $("status").textContent = "Connection to the server lost, trying again…"; }
+  }
+  function showLive() {
+    asking++; past = 0; have = ""; follow = true;
+    markPast(); poll();
+  }
+
+  $("back").onclick = showLive;
+  $("pastFiles").onchange = e => { pastFile = e.target.value; pastHave = ""; pollPast(); };
+  $("files").onchange = e => { chosen = e.target.value; showLive(); };
   $("first").onclick = () => go(0);
   $("prev").onclick = () => go(at_ - 1);
   $("next").onclick = () => go(at_ + 1);
@@ -301,5 +365,7 @@ if (typeof document !== "undefined") (async () => {
   });
   const loop = async () => { await poll(); setTimeout(loop, 1000); };
   loop();
+  pollPast();
+  setInterval(pollPast, 5000);
   setInterval(() => { if (running()) drawPlayers(); }, 100);
 })();

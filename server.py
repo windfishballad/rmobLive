@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
 """Shows the games written by cutechess (-livepgnout) in a web browser.
 
-Usage: server.py [-p PORT] [FOLDER]    (default: port 8000, home folder)
-
-Also probes the reset mobility tablebases, on the page /tables.
+Usage: server.py [-p PORT] [--pgn FILES] [FOLDER]    (default: port 8000, home folder)
 
 Every *live*.json file in the folder can be watched. Only this computer can
 connect: use the port forwarding of VS Code or "ssh -L 8000:localhost:8000".
 """
 import argparse
-import ipaddress
+import glob
 import json
 import os
 import re
@@ -19,26 +17,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-import tables
+import pgn
 
 HERE = Path(__file__).resolve().parent
 PAGES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/view.js": ("view.js", "text/javascript; charset=utf-8"),
-    "/tables": ("tables.html", "text/html; charset=utf-8"),
-    "/tables.js": ("tables.js", "text/javascript; charset=utf-8"),
     "/pieces.svg": ("pieces.svg", "image/svg+xml; charset=utf-8"),
 }
-LIBRARY = HERE.parent / "rmobProbe" / "librmobprobe.so"
-FOLDERS = "/mnt/ssd-0/rMob:/mnt/ssd-1/dto:/mnt/ssd-1/xtra"
 KEYS = ("m", "from", "to", "fen", "book", "d", "sd", "mt", "tl", "s", "n",
         "tb", "rtb", "wv", "rem")
-PUBLIC = {"/": PAGES["/tables"], **{k: PAGES[k] for k in ("/tables", "/tables.js", "/pieces.svg")}}
-DOWNLOAD = b'<a href="/download/">Download the tables</a>'
-RATE, BURST = 8, 60           # public site: positions by second for each visitor
-LINE_COST, LINES = 20, 2      # a best line counts as many positions, and only a few are made at the same time
-visitors, lines = {}, {}
-line_slots = threading.BoundedSemaphore(LINES)
 cache = {}
 lock = threading.Lock()
 
@@ -79,27 +67,32 @@ def load(path):
     return None
 
 
-def allowed(visitor, cost):
-    """Whether this visitor of the public site may ask that much now"""
-    now = time.monotonic()
+def finished(patterns):
+    """{name: path} of the PGN files, the last written first"""
+    found = {}
+    for pattern in patterns:
+        for name in glob.glob(os.path.expanduser(pattern), recursive=True):
+            path = Path(name).resolve()
+            try:
+                if path.is_file():
+                    found[path] = path.stat().st_mtime
+            except OSError:
+                pass
+    return {str(path): path for path in sorted(found, key=found.get, reverse=True)}
+
+
+def archive(path):
+    """(stamp, text, games) of a PGN file"""
+    stat = path.stat()
+    stamp = f"{stat.st_mtime_ns}-{stat.st_size}"
     with lock:
-        if len(visitors) > 10000:
-            for v in [v for v, (_, t) in visitors.items() if now - t > BURST / RATE]:
-                del visitors[v]
-        left, last = visitors.get(visitor, (BURST, now))
-        left = min(BURST, left + (now - last) * RATE)
-        ok = left >= cost
-        visitors[visitor] = (left - cost if ok else left, now)
-    return ok
-
-
-def visitor_of(address):
-    """IPv6 visitors usually have a whole /64 network"""
-    try:
-        ip = ipaddress.ip_address(address)
-    except ValueError:
-        return address[:50]
-    return str(ipaddress.ip_network(f"{ip}/64", strict=False)) if ip.version == 6 else str(ip)
+        if path in cache and cache[path][0] == stamp:
+            return cache[path]
+    text = path.read_bytes().decode("utf-8", "replace").replace("\r\n", "\n")
+    entry = (stamp, text, pgn.index(text))
+    with lock:
+        cache[path] = entry
+    return entry
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -118,9 +111,6 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.server.public:
-            return self.public()
-
         # Other web sites must not read the games through the browser
         host = re.sub(r":\d+$", "", self.headers.get("Host", ""))
         if host not in ("localhost", "127.0.0.1"):
@@ -130,12 +120,12 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in PAGES:
             name, kind = PAGES[url.path]
             return self.reply(200, (HERE / name).read_bytes(), kind)
-        if url.path in ("/probe", "/line", "/stats"):
-            return self.tables(url.path, parse_qs(url.query))
+        query = parse_qs(url.query)
+        if url.path in ("/finished", "/finished-game"):
+            return self.finished(url.path, query)
         if url.path != "/game":
             return self.reply(404, {"error": "not found"})
 
-        query = parse_qs(url.query)
         names = games(self.server.folder)
         name = query.get("name", [""])[0] or (names[0] if names else "")
         if name not in names:
@@ -150,63 +140,27 @@ class Handler(BaseHTTPRequestHandler):
             answer["have"] = repr(game["mtime"]) + name
         self.reply(200, answer)
 
-    def public(self):
-        """Only the tablebases. The web server in front gives the address of the visitor"""
-        url = urlsplit(self.path)
-        if url.path in PUBLIC:
-            name, kind = PUBLIC[url.path]
-            page = (HERE / name).read_bytes()
-            if name == "tables.html":
-                page = re.sub(b"<!--link-->.*?<!--/link-->", DOWNLOAD, page)
-            return self.reply(200, page, kind)
-        if url.path not in ("/probe", "/line", "/stats"):
-            return self.reply(404, {"error": "not found"})
-        visitor = visitor_of(self.headers.get("X-Forwarded-For", "").split(",")[-1].strip() or self.client_address[0])
-        if not allowed(visitor, LINE_COST if url.path == "/line" else 1):
-            return self.reply(429, {"error": "Too many requests, wait a few seconds"})
-        self.tables(url.path, parse_qs(url.query))
-
-    def best_line(self, pos, accrual):
-        if not self.server.public:
-            return self.server.tables.line(pos, accrual)
-        key = (pos.fen(), accrual)
-        with lock:
-            if key in lines:
-                return lines[key]
-        if not line_slots.acquire(timeout=20):
-            return None
+    def finished(self, path, query):
+        """The list of the finished games, or one of them"""
+        files = finished(self.server.pgn)
+        name = query.get("file", [""])[0] or next(iter(files), "")
+        if name not in files:
+            return self.reply(200, {"files": list(files), "file": "", "stamp": "", "games": []})
         try:
-            found = self.server.tables.line(pos, accrual)
-        finally:
-            line_slots.release()
-        with lock:
-            if len(lines) >= 200:
-                del lines[next(iter(lines))]
-            lines[key] = found
-        return found
-
-    def tables(self, path, query):
-        base = self.server.tables
-        if base is None:
-            return self.reply(200, {"error": self.server.tables_error})
-        if path == "/stats":
-            name = query.get("table", [""])[0]
-            if name in base.stats:
-                return self.reply(200, base.stats[name])
-            return self.reply(200, {"tables": sorted(base.stats, key=tables.table_order)})
-        try:
-            pos = tables.Position.parse(query.get("fen", [""])[0][:200])
-            accrual = int(query.get("accrual", ["0"])[0] or 0)
-            if abs(accrual) > 125:
-                raise tables.BadPosition("The accrual must be from G1 to G62.5")
-        except tables.BadPosition as e:
+            stamp, text, found = archive(files[name])
+            if path == "/finished":
+                answer = {"files": list(files), "file": name, "stamp": stamp}
+                if query.get("have", [""])[0] != stamp:
+                    answer["games"] = [headers for _, _, headers in found]
+                return self.reply(200, answer)
+            number = int(query.get("number", [""])[0])
+            if not 1 <= number <= len(found):
+                return self.reply(404, {"error": "This game is not in the file"})
+            start, end, headers = found[number - 1]
+            moves = pgn.moves(text[start:end].split("\n\n", 1)[-1], headers.get("FEN", ""))
+        except (OSError, ValueError) as e:
             return self.reply(200, {"error": str(e)})
-        except ValueError:
-            return self.reply(200, {"error": "The accrual is not valid"})
-        if path == "/probe":
-            return self.reply(200, base.analyse(pos, accrual))
-        moves = self.best_line(pos, accrual)
-        self.reply(200, {"moves": moves} if moves is not None else {"error": "The server is busy, try again"})
+        self.reply(200, {"name": f"{name}#{number}", "headers": headers, "moves": moves})
 
     def log_message(self, *args):
         pass
@@ -215,21 +169,13 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description="Shows live cutechess games")
     parser.add_argument("-p", "--port", type=int, default=8000)
-    parser.add_argument("--public", action="store_true", help="only the tablebases, behind the web server of public/install.sh")
-    parser.add_argument("--tables", default=os.environ.get("RMOB_PATH", FOLDERS), help="folders of the tablebases, separated by ':'")
-    parser.add_argument("--library", type=Path, default=LIBRARY, help="librmobprobe.so, made by rmobProbe")
+    parser.add_argument("--pgn", action="append", default=[], help="PGN files with the finished games, can be a pattern between quotes")
     parser.add_argument("folder", nargs="?", type=Path, default=Path.home())
     args = parser.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     server.daemon_threads = True
     server.folder = args.folder
-    server.public = args.public
-    server.tables, server.tables_error = None, ""
-    try:
-        server.tables = tables.Tables(args.library, args.tables, HERE / "stats.json")
-    except OSError as e:
-        server.tables_error = f"Tablebases not available: {e}"
-        print(server.tables_error, flush=True)
+    server.pgn = args.pgn
     print(f"Open http://localhost:{args.port}", flush=True)
     try:
         server.serve_forever()
