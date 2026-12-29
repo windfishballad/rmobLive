@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What Leela sees</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme: light dark;
+  --bg: #f3f4f1; --card: #fff; --text: #1d2420; --soft: #5d6862; --line: #d8ddd8;
+  --accent: #1f6f54; --onAccent: #fff; --lightSq: #e9e6d6; --darkSq: #7d9a86; --mark: #e3b93a; --white: #b5791a; --black: #3c5fa8; }
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #161a18; --card: #1f2522; --text: #e6ebe7; --soft: #9ba8a1; --line: #343d38;
+  --accent: #5cc09a; --onAccent: #10201a; --lightSq: #d3d2c2; --darkSq: #6a8874; --white: #e5b25a; --black: #8badf0; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; padding: 12px 20px; }
+h1 { font-size: 18px; margin: 0; }
+#info { color: var(--soft); flex: 1; }
+#status { padding: 0 20px; color: var(--accent); font-weight: 600; }
+select, .nav button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+.nav button { cursor: pointer; min-width: 40px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+main { display: grid; grid-template-columns: minmax(0, min(calc(100vh - 190px), 58vw)) minmax(320px, 1fr); gap: 20px; padding: 8px 20px 20px; }
+#board { display: block; width: 100%; aspect-ratio: 1; border-radius: 4px; }
+.light { fill: var(--lightSq); } .dark { fill: var(--darkSq); }
+.mark { fill: var(--mark); opacity: .55; } .check { fill: #d0402f; opacity: .6; }
+#board text { font: 600 .19px system-ui, sans-serif; }
+.onLight { fill: #58705f; } .onDark { fill: #f4f2e6; }
+.player { display: flex; align-items: center; gap: 10px; padding: 6px 2px; }
+.dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--soft); }
+.dot.w { background: #fff; } .dot.b { background: #111; }
+.name { font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.clock { font-size: 20px; padding: 1px 10px; border-radius: 6px; background: var(--card); font-variant-numeric: tabular-nums; }
+.turn .clock { background: var(--accent); color: var(--onAccent); }
+.nav { display: flex; gap: 6px; margin-top: 4px; }
+#live { margin-left: auto; } #live.on { background: var(--accent); color: var(--onAccent); border-color: var(--accent); }
+aside { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+:root { --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --other: #8b958f; --win: #f1efe6; --draw: #a3aba6; --loss: #3a423e; }
+@media (prefers-color-scheme: dark) { :root { --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --other: #7d8882; --win: #eceae0; --draw: #7f8984; --loss: #0c0f0d; } }
+main { grid-template-columns: minmax(0, min(calc(100vh - 190px), 44vw)) minmax(320px, 1fr); }
+h2 { font-size: 15px; margin: 0 0 8px; display: flex; gap: 4px 12px; flex-wrap: wrap; align-items: baseline; justify-content: space-between; }
+h2 small, .note { color: var(--soft); font-weight: 400; font-size: 12.5px; }
+.arrow { stroke-linecap: round; opacity: .8; }
+.tiles { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.tiles small { color: var(--soft); font-size: 12.5px; display: block; } .tiles b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.tiles .big b { font-size: 28px; line-height: 1.1; color: var(--accent); }
+.wdl { display: flex; gap: 2px; height: 10px; min-width: 70px; border-radius: 4px; overflow: hidden; background: var(--line); border: 1px solid var(--soft); }
+.wdl i:nth-child(1) { background: var(--win); } .wdl i:nth-child(2) { background: var(--draw); } .wdl i:nth-child(3) { background: var(--loss); }
+.wide { flex-basis: 100%; } .wide .wdl { height: 16px; margin-bottom: 3px; } .wide span { font-size: 13px; font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+th { color: var(--soft); font-weight: 400; font-size: 12.5px; text-align: right; white-space: nowrap; }
+th, td { padding: 4px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child, th.l, td.l { text-align: left; }
+tbody tr { cursor: pointer; } tbody tr:hover, tr.on { background: var(--bg); }
+td button { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; background: var(--other); }
+.share { display: grid; grid-template-columns: minmax(60px, 1fr) 3.4em; align-items: center; gap: 6px; }
+.track { position: relative; height: 12px; } .track i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 0 4px 4px 0; }
+.track u { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); }
+.tag { font-size: 12px; color: var(--soft); }
+#more { font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0; padding: 6px 0 0; cursor: pointer; } #more:empty { display: none; }
+.line { display: grid; grid-template-columns: 5.2em 1fr; gap: 0 8px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; } .line:last-child { border: 0; }
+.line button { font: inherit; color: inherit; background: none; border: 0; padding: 0 2px; border-radius: 3px; cursor: pointer; } .line button:hover { background: var(--bg); }
+.line button.on { background: var(--accent); color: var(--onAccent); } .line .no { color: var(--soft); }
+#leave { color: var(--onAccent); background: var(--accent); border-color: var(--accent); }
+.chart { position: relative; } .chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { font: 11.5px system-ui, sans-serif; fill: var(--soft); } .grid { stroke: var(--line); } .cursor, .cross { stroke: var(--soft); }
+.series { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; } .legend .key { margin-right: 5px; }
+.tip { position: absolute; top: 4px; pointer-events: none; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; font-size: 12.5px; white-space: nowrap; box-shadow: 0 2px 8px #0003; z-index: 1; }
+@media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); padding: 8px 12px 20px; } header { padding: 12px; } }
+</style>
+</head>
+<body>
+<div id="pieces" hidden></div>
+<header><h1 id="title">What Leela sees</h1><span id="info"></span></header>
+<div id="status" role="status"></div>
+<main>
+  <section>
+    <div class="player" id="top"><span class="dot"></span><span class="name"></span><span class="clock"></span></div>
+    <svg id="board" viewBox="0 0 8 8" role="img" aria-label="Chess board with the most searched moves"></svg>
+    <div class="player" id="bottom"><span class="dot"></span><span class="name"></span><span class="clock"></span></div>
+    <div class="nav">
+      <button id="first" aria-label="First position">Start</button><button id="prev" aria-label="Previous move">←</button>
+      <button id="next" aria-label="Next move">→</button><button id="flip">Flip</button><button id="leave" hidden>Leave the line</button><button id="live">Live</button>
+    </div>
+    <div class="card" style="margin-top:12px"><h2>The four engines <small>pawns, from White's side</small></h2><div class="scroll"><table><thead><tr><th>Engine</th><th>Eval</th><th>Depth</th><th>Nodes</th><th>Speed</th><th class="l">Expects</th></tr></thead><tbody id="engines"></tbody></table></div></div>
+  </section>
+  <aside>
+    <div class="card"><h2><span id="who">Leela</span><small id="fresh"></small></h2><div class="tiles" id="tiles"></div></div>
+    <div class="card"><h2>Moves <small>bar: share of the visits · upright mark: policy, her first instinct</small></h2>
+      <div class="scroll"><table><thead><tr><th>Move</th><th class="l" style="width:34%">Visits</th><th>Policy</th><th>Value</th><th class="l">Win / draw / loss</th><th title="Expected length of the rest of the game, in moves">Moves left</th><th id="first-look" title="Value the net gave this move at first sight">First look</th><th title="Bonus for moves not searched much yet: the search goes where value + bonus is highest">Bonus</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <button id="more"></button></div>
+    <div class="card"><h2>Lines <small>click a move to see it on the board</small></h2><div id="lines"></div></div>
+    <div class="card" id="before" hidden><h2>Before this move <small id="beforeNote"></small></h2>
+      <div class="scroll"><table><thead><tr><th id="beforeWhat">Reply</th><th class="l" style="width:45%">Visits</th><th>Policy</th><th>Value</th><th>Moves left</th></tr></thead><tbody id="beforeRows"></tbody></table></div></div>
+    <div class="card"><h2>Where the visits go during this search</h2><div class="legend" id="shareKey"></div><div class="chart" id="share"></div></div>
+    <div class="card"><h2>Evaluation during the game <small>pawns, from White's side · click to go there</small></h2><div class="legend" id="gameKey"></div><div class="chart" id="graph"></div></div>
+  </aside>
+</main>
+<script src="chess.js"></script>
+<script src="leela.js"></script>
+</body>
+</html>

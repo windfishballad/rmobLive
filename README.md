@@ -16,6 +16,14 @@ Then open http://localhost:8000. VS Code forwards the port. Without it, connect 
 - To browse the completed games, give their PGN files (`-pgnout`): `--pgn FILE`, or a pattern between quotes such as `--pgn '~/Matches/rmob*/*.pgn'`. They are listed under the moves of the live game.
 - Stop it with `tmux kill-session -t rmoblive`.
 
+## What Leela sees
+
+`http://localhost:8000/leela` follows the live game of TCEC with the search of the kibitzing Leela: visits, policy, value, win/draw/loss and line of each move, where the visits go during the search, and the evaluations of the four engines.
+
+- Her search is read from `~/leela-feed/lc0-bt6.json` (another file: `--leela FILE`), which must be rewritten at every update. The searches are remembered while the server runs, so you can go back to them; before that only the public numbers of TCEC are shown.
+- The game and the evaluations come from the public files of tcec-chess.com, downloaded only while the page is open.
+- Values are from White's side. Click a move of a line to see it on the board, Escape to leave the line.
+
 The tablebases, their explanations and the public site are another project: [rmobView](https://github.com/windfishballad/rmobView).
 
 `pieces.svg` comes from cutechess (C. Burnett and others, CC BY-SA 3.0).

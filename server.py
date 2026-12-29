@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Shows the games written by cutechess (-livepgnout) in a web browser.
 
-Usage: server.py [-p PORT] [--pgn FILES] [FOLDER]    (default: port 8000, home folder)
+Usage: server.py [-p PORT] [--pgn FILES] [--leela FILE] [FOLDER]    (default: port 8000, home folder)
 
 Every *live*.json file in the folder can be watched. Only this computer can
 connect: use the port forwarding of VS Code or "ssh -L 8000:localhost:8000".
@@ -17,11 +17,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import leela
 import pgn
 
 HERE = Path(__file__).resolve().parent
 PAGES = {
     "/": ("index.html", "text/html; charset=utf-8"),
+    "/leela": ("leela.html", "text/html; charset=utf-8"),
+    "/leela.js": ("leela.js", "text/javascript; charset=utf-8"),
+    "/chess.js": ("chess.js", "text/javascript; charset=utf-8"),
     "/view.js": ("view.js", "text/javascript; charset=utf-8"),
     "/pieces.svg": ("pieces.svg", "image/svg+xml; charset=utf-8"),
 }
@@ -42,6 +46,16 @@ def games(folder):
     return [name for _, name in sorted(found, reverse=True)]
 
 
+def shorten(data):
+    """The moves without the positions of the variations"""
+    moves = []
+    for move in data.get("Moves", []):
+        short = {k: move[k] for k in KEYS if k in move}
+        short["pv"] = (move.get("pv") or {}).get("San", "")
+        moves.append(short)
+    return moves
+
+
 def load(path):
     """The game without the positions of the variations, or None"""
     for _ in range(5):
@@ -52,13 +66,8 @@ def load(path):
                 if path in cache and cache[path][0] == stamp:
                     return cache[path][1]
             data = json.loads(path.read_text(encoding="utf-8"))
-            moves = []
-            for move in data.get("Moves", []):
-                short = {k: move[k] for k in KEYS if k in move}
-                short["pv"] = (move.get("pv") or {}).get("San", "")
-                moves.append(short)
             game = {"name": path.name, "mtime": stat.st_mtime,
-                    "headers": data.get("Headers", {}), "moves": moves}
+                    "headers": data.get("Headers", {}), "moves": shorten(data)}
             with lock:
                 cache[path] = (stamp, game)
             return game
@@ -123,6 +132,11 @@ class Handler(BaseHTTPRequestHandler):
         query = parse_qs(url.query)
         if url.path in ("/finished", "/finished-game"):
             return self.finished(url.path, query)
+        if url.path == "/leela-data":
+            value = lambda name: query.get(name, [""])[0]
+            answer = self.server.search.get(value("key"), value("seq"))
+            answer["tcec"] = self.server.tcec.get(value("have"))
+            return self.reply(200, answer)
         if url.path != "/game":
             return self.reply(404, {"error": "not found"})
 
@@ -170,12 +184,16 @@ def main():
     parser = argparse.ArgumentParser(description="Shows live cutechess games")
     parser.add_argument("-p", "--port", type=int, default=8000)
     parser.add_argument("--pgn", action="append", default=[], help="PGN files with the finished games, can be a pattern between quotes")
+    parser.add_argument("--leela", type=Path, default=Path.home() / "leela-feed/lc0-bt6.json",
+                        help="file with the search of the kibitzing Leela, for the page /leela")
     parser.add_argument("folder", nargs="?", type=Path, default=Path.home())
     args = parser.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     server.daemon_threads = True
     server.folder = args.folder
     server.pgn = args.pgn
+    server.search = leela.Search(args.leela)
+    server.tcec = leela.Tcec(shorten)
     print(f"Open http://localhost:{args.port}", flush=True)
     try:
         server.serve_forever()
