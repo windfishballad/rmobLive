@@ -15,7 +15,7 @@
     parent.appendChild(e);
     return e;
   };
-  $("pieces").innerHTML = await (await fetch("pieces.svg")).text();
+  if (!$("pieces").children.length) $("pieces").innerHTML = await (await fetch("pieces.svg")).text();   // publish.py puts them into the page
 
   let game = null, evals = [], newest = [], version = "", age = 0, received = 0;
   let fens = [START], at = 0, follow = true, flip = false, all = false, failed = 0;
@@ -404,17 +404,20 @@
     return data;
   }
   async function fromFiles(wanted, have) {
-    const n = await get("now.json", 2);
-    if (n && (!now || n.seq !== now.seq)) { if (now && now.fen !== n.fen) before = now; now = n; seen = performance.now(); }
     const tcec = { version: count, now: newest.slice() };
     let game = null, changed = false;
     const ask = (name, pause, use) => get(SITE + name, pause).then(d => { good = performance.now(); if (d) use(d); }, () => {});
-    const behind = now && !fens.some(f => keyOf(f) === keyOf(now.fen));       // there is a new move
-    if (behind && files[SITE + "live.json"]) files[SITE + "live.json"].due = Math.min(files[SITE + "live.json"].due, files[SITE + "live.json"].soon || 0);
-    await Promise.all([
+    const look = () => Promise.all([
       ask("live.json", 10, d => { game = { headers: d.Headers || {}, moves: d.Moves || [] }; moved = performance.now() - files[SITE + "live.json"].age; changed = true; }),
       ask("data.json", 4, d => { tcec.now[0] = d; }), ask("data1.json", 4, d => { tcec.now[1] = d; }),
       ask("liveeval.json", 15, d => { fileEvals[0] = d; changed = true; }), ask("liveeval1.json", 15, d => { fileEvals[1] = d; changed = true; })]);
+    const first = fileGame ? null : look();       // when the page opens: everything at the same time
+    const n = await get("now.json", 2);
+    if (n && (!now || n.seq !== now.seq)) { if (now && now.fen !== n.fen) before = now; now = n; seen = performance.now(); }
+    if (now && !fileGame && !$("board").childElementCount) drawBoard(now.fen);      // don't wait for the game to show the position
+    const behind = now && !fens.some(f => keyOf(f) === keyOf(now.fen));       // there is a new move
+    if (behind && files[SITE + "live.json"]) files[SITE + "live.json"].due = Math.min(files[SITE + "live.json"].due, files[SITE + "live.json"].soon || 0);
+    await (first || look());
     const l = files[SITE + "live.json"];
     if (l.due !== l.last) { l.last = l.due; l.soon = performance.now() + 2000 * (document.hidden ? 8 : 1); }
     if (game) fileGame = game;

@@ -111,8 +111,13 @@ class Publisher:
         for name in ("leela.js", "chess.js", "pieces.svg"):
             self.write(name, (HERE / name).read_text(encoding="utf-8"))
         page = (HERE / "leela.html").read_text(encoding="utf-8")
-        assert page.count("<body>") == 1
-        self.write("index.html", page.replace("<body>", f'<body data-site="{html.escape(site)}">'))
+        pieces = '<div id="pieces" hidden></div>'
+        assert page.count("<body>") == page.count(pieces) == page.count("<title>") == 1
+        page = page.replace("<body>", f'<body data-site="{html.escape(site)}">')
+        # Fewer requests one after the other: the pieces are in the page, and both scripts are asked for at once
+        page = page.replace(pieces, pieces.replace("</div>", (HERE / "pieces.svg").read_text(encoding="utf-8") + "</div>"))
+        page = page.replace("<title>", "".join(f'<link rel="preload" href="{name}" as="script">\n' for name in ("leela.js", "chess.js")) + "<title>")
+        self.write("index.html", page)
 
     def add(self, data):
         """A new update of Leela"""
