@@ -475,6 +475,12 @@
     if (f) { e.preventDefault(); $(f).click(); }
   });
   addEventListener("resize", () => { drawShare(); drawGame(); });
+  // How many are watching: the web server writes it, if it can
+  async function countViewers() {
+    const d = await get("viewers.json", 10).catch(() => null);
+    if (d && d.viewers > 0) $("viewers").textContent = d.viewers === 1 ? "1 viewer" : `${d.viewers.toLocaleString("en")} viewers`;
+  }
+  if (SITE != null) { countViewers(); setInterval(countViewers, 2000); }
   setInterval(poll, 500);                     // get() decides which files are looked at
   addEventListener("visibilitychange", () => { if (!document.hidden) { for (const k in files) files[k].due = 0; poll(); } });
   setInterval(() => { if (running()) drawPlayers(); }, 500);

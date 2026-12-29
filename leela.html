@@ -17,6 +17,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 syst
 header { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; padding: 12px 20px; }
 h1 { font-size: 18px; margin: 0; }
 #info { color: var(--soft); flex: 1; }
+#viewers { color: var(--soft); }
 #status { padding: 0 20px; color: var(--accent); font-weight: 600; }
 select, .nav button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
 .nav button { cursor: pointer; min-width: 40px; }
@@ -76,7 +77,7 @@ td button { font: inherit; font-weight: 600; color: inherit; background: none; b
 </head>
 <body>
 <div id="pieces" hidden></div>
-<header><h1 id="title">What Leela sees</h1><span id="info"></span></header>
+<header><h1 id="title">What Leela sees</h1><span id="info"></span><span id="viewers" title="How many have this page open now"></span></header>
 <div id="status" role="status"></div>
 <main>
   <section>
