@@ -118,6 +118,7 @@ if (typeof document !== "undefined") (async () => {
     const sec = s < 20 ? (s % 60).toFixed(1).padStart(4, "0") : String(Math.floor(s % 60)).padStart(2, "0");
     return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + sec;
   };
+  const openingOf = h => h.Opening ? h.Opening + (h.Variation ? ", " + h.Variation : "") : "";
   const running = () => game && (game.headers.Result || "*") === "*";
   // Moves are by White or Black depending on who is to play afterwards
   const byWhite = i => fens[i + 1].split(" ")[1] === "b";
@@ -257,7 +258,7 @@ if (typeof document !== "undefined") (async () => {
     if (follow || at_ > g.moves.length) at_ = g.moves.length;
     const h = g.headers;
     $("title").textContent = h.Event || "Game";
-    $("info").textContent = [h.Round && "Round " + h.Round, h.TimeControl, h.Opening && h.Opening + (h.Variation ? ", " + h.Variation : "")].filter(Boolean).join(" · ");
+    $("info").textContent = [h.Round && "Round " + h.Round, h.TimeControl, openingOf(h)].filter(Boolean).join(" · ");
     document.title = (h.White || "?") + " – " + (h.Black || "?");
   }
   async function poll() {
@@ -299,15 +300,22 @@ if (typeof document !== "undefined") (async () => {
     $("pastTitle").textContent = "Completed games (" + games.length + ")";
     const komi = games.some(h => h.Komi);
     $("pastKomi").hidden = !komi;
+    const openings = games.some(openingOf);
+    $("pastOpening").hidden = !openings;
     $("pastRows").replaceChildren(...games.map((h, i) => {
       const row = document.createElement("tr"), open = document.createElement("button");
       row.dataset.number = i + 1;
-      row.title = [h.Opening && h.Opening + (h.Variation ? ", " + h.Variation : ""), h.TerminationDetails].filter(Boolean).join(" · ");
+      row.title = [openingOf(h), h.TerminationDetails].filter(Boolean).join(" · ");
       open.textContent = (h.White || "?") + " – " + (h.Black || "?");
       const cells = [i + 1, open, h.Result || "", h.RmobScore || ""];
       if (komi) cells.push(h.Komi ? h.Komi + " " + (h.KomiResult || "") : "");
       cells.push(h.PlyCount ? Math.ceil(h.PlyCount / 2) : "");
       for (const c of cells) row.appendChild(document.createElement("td")).append(c);
+      if (openings) {
+        const cell = row.appendChild(document.createElement("td"));
+        cell.className = "opening";
+        cell.textContent = openingOf(h);
+      }
       row.onclick = () => showPast(i + 1);
       return row;
     }).reverse());                            // the last one first

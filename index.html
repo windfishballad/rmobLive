@@ -21,7 +21,7 @@ h1 { font-size: 18px; margin: 0; }
 select, .nav button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
 .nav button { cursor: pointer; min-width: 40px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-main { display: grid; grid-template-columns: minmax(0, min(calc(100vh - 190px), 58vw)) minmax(320px, 520px); gap: 20px; padding: 8px 20px 20px; }
+main { display: grid; grid-template-columns: minmax(0, min(calc(100vh - 190px), 58vw)) minmax(320px, 1fr); gap: 20px; padding: 8px 20px 20px; }
 #board { display: block; width: 100%; aspect-ratio: 1; border-radius: 4px; }
 .light { fill: var(--lightSq); } .dark { fill: var(--darkSq); }
 .mark { fill: var(--mark); opacity: .55; } .check { fill: #d0402f; opacity: .6; }
@@ -63,7 +63,8 @@ dl div { min-width: 0; } dd { margin: 0; font-variant-numeric: tabular-nums; whi
 #pastList { max-height: 230px; overflow-y: auto; }
 #past table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 #past th { position: sticky; top: 0; background: var(--card); color: var(--soft); font-weight: 400; font-size: 12.5px; text-align: left; }
-#past th, #past td { padding: 3px 6px; }
+#past th, #past td { padding: 3px 10px 3px 6px; white-space: nowrap; }
+#past .opening { width: 99%; max-width: 0; min-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #past button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 #past tbody tr { cursor: pointer; } #past tbody tr:hover { background: var(--bg); }
 #past tr.now, #past tbody tr.now:hover { background: var(--accent); color: var(--onAccent); }
@@ -103,7 +104,7 @@ dl div { min-width: 0; } dd { margin: 0; font-variant-numeric: tabular-nums; whi
     <div class="card" id="moves"></div>
     <div class="card" id="past" hidden>
       <h2><span id="pastTitle"></span><select id="pastFiles" aria-label="File of completed games" hidden></select></h2>
-      <div id="pastList"><table><thead><tr><th>#</th><th>White – Black</th><th>Result</th><th>rMob</th><th id="pastKomi">Komi</th><th>Moves</th></tr></thead><tbody id="pastRows"></tbody></table></div>
+      <div id="pastList"><table><thead><tr><th>#</th><th>White – Black</th><th>Result</th><th>rMob</th><th id="pastKomi">Komi</th><th>Moves</th><th id="pastOpening">Opening</th></tr></thead><tbody id="pastRows"></tbody></table></div>
     </div>
   </aside>
 </main>
