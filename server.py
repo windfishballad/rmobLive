@@ -26,7 +26,7 @@ PAGES = {
     "/pieces.svg": ("pieces.svg", "image/svg+xml; charset=utf-8"),
 }
 KEYS = ("m", "from", "to", "fen", "book", "d", "sd", "mt", "tl", "s", "n",
-        "tb", "rtb", "wv", "rem")
+        "tb", "rtb", "wv", "rem", "acc", "rmob")
 cache = {}
 lock = threading.Lock()
 

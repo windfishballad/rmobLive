@@ -6,7 +6,7 @@ import position
 HEADER = re.compile(r'^\[(\w+) "(.*)"\]\s*$', re.M)
 TOKEN = re.compile(r"\{([^}]*)\}|;[^\n]*|(\()|(\))|\$\d+|(1-0|0-1|1/2-1/2|\*)|\d+\.+|([^\s{}();$]+)")
 SAN = re.compile(r"([KQRBN]?)([a-h]?)([1-8]?)x?([a-h][1-8])(?:=?([QRBN]))?[+#]*[!?]*")
-KEYS = ("d", "sd", "mt", "tl", "s", "n", "tb", "rtb", "wv", "pv")
+KEYS = ("d", "sd", "mt", "tl", "s", "n", "tb", "rtb", "wv", "pv", "acc", "rmob")
 START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 CORNERS = {0: "Q", 4: "KQ", 7: "K", 56: "q", 60: "kq", 63: "k"}  # what a move from or to there loses
 

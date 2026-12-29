@@ -11,6 +11,7 @@ Then open http://localhost:8000. VS Code forwards the port. Without it, connect 
 - It shows all the `*live*.json` files of the home folder, so give each match its own `-livepgnout` name containing `live`. Another folder: `python3 server.py FOLDER`. Another port: `-p PORT`.
 - Keys: left and right arrows, Home, End, and `f` to flip the board.
 - The accrual is written from White's side, like the `RmobScore` tag.
+- "With best play" is the result given by the tablebases of cutechess, taking the accrual into account. It needs a cutechess which writes `rmob=` in the comments of the moves, and it is hidden outside the tablebases.
 - If the game has a `Komi` tag, the komi is shown, and its winner at the end.
 - To browse the completed games, give their PGN files (`-pgnout`): `--pgn FILE`, or a pattern between quotes such as `--pgn '~/Matches/rmob*/*.pgn'`. They are listed under the moves of the live game.
 - Stop it with `tmux kill-session -t rmoblive`.

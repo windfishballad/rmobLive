@@ -181,6 +181,9 @@ if (typeof document !== "undefined") (async () => {
     $("accrualLabel").textContent = over && h.RmobScore ? "RmobScore" : "Accrual";
     $("accrualNote").textContent = a.score === 0 ? "" : (a.score > 0 ? "White" : "Black") + " is ahead";
     if (over && h.RmobScore) $("accrualNote").textContent = h.RmobScore[0] === "-" ? "for Black" : "for White";
+    const best = at_ > 0 ? game.moves[at_ - 1].rmob : null;   // from the tablebases of cutechess
+    $("bestBox").hidden = !best;
+    $("best").textContent = best || "";
     $("mobility").textContent = a.count + (a.check ? " (check)" : "");
     $("men").textContent = pos.board.filter(p => p).length;
     $("fifty").textContent = pos.clock;
