@@ -51,12 +51,17 @@
     const v = parseFloat(m.wv);
     return isNaN(v) ? null : v;
   };
+  // An evaluation of the kibitzers: a number, or "M#6" and "-M#6" for a mate, which counts as 99
+  function scored(m, sign) {
+    const mate = /^\s*(-?)\+?M#?(\d+)/.exec(m.eval), v = mate ? (mate[1] ? -99 : 99) : parseFloat(m.eval);
+    return { ...m, eval: isNaN(v) ? null : sign * v, mate: mate ? "M" + mate[2] : "" };
+  }
   // The files of the kibitzers give their evaluation for the side to move, with the move number in the line
   const kibitz = which => {
     const found = new Map();
     for (const m of (evals[which] || {}).moves || []) {
       const n = /^\s*(\d+)\.(\.\.)?/.exec(m.pv || "");
-      if (n && isFinite(m.eval)) found.set(2 * n[1] + (n[2] ? 1 : 0), { ...m, eval: n[2] ? -m.eval : +m.eval });
+      if (n) found.set(2 * n[1] + (n[2] ? 1 : 0), scored(m, n[2] ? -1 : 1));
     }
     return found;
   };
@@ -146,14 +151,17 @@
   function wideWdl(v) {
     return el("div", { className: "wide" }, wdlBar(v), el("span", {}, `White wins ${percent(v[0] / 10)} · draw ${percent(v[1] / 10)} · Black wins ${percent(v[2] / 10)}`));
   }
+  const VALUE = "From White's side: +1 = White wins, 0 = equal, −1 = Black wins";
   function drawSearch() {
     const ok = data(), old = !ok && kibitz(0).get(plyOf(shown()));
     const pos = parseFen(shown());
+    // the same number as in her own data, which come a moment later: not pawns first and then this
+    const wdl = old && old.wdl ? old.wdl.split(" ").map(Number) : null, early = wdl && wdl.length === 3 ? (wdl[0] - wdl[2]) / 1000 : null;
     for (const id of ["rows", "lines", "shareKey"]) $(id).replaceChildren();
     $("more").textContent = "";
     if (!ok) {
       $("tiles").replaceChildren(...old
-        ? [tile("Evaluation", signed(old.eval), "", true), tile("Visits", number(old.nodes)), tile("Speed", old.speed), tile("Depth", old.depth), tile("Tablebase hits", number(old.tbhits)),
+        ? [early == null ? tile("Evaluation", signed(old.eval), "", true) : tile("Value", signed(early, 3), VALUE, true), tile("Visits", number(old.nodes)), tile("Speed", old.speed), tile("Depth", old.depth), tile("Tablebase hits", number(old.tbhits)),
           ...(old.wdl ? [wideWdl(old.wdl.split(" ").map(Number))] : [])]
         : [el("span", { className: "note" }, follow ? "Waiting for Leela to search this position…" : "Leela gave no numbers for this position.")]);
       $("lines").append(el("div", { className: "note" }, old ? old.pv : "–"));
@@ -168,7 +176,7 @@
     const value = s.moves.filter(m => m.share >= 1 && m.Q != null).sort((a, b) => b.Q - a.Q)[0];
 
     $("tiles").replaceChildren(
-      tile("Value", signed(q, 3), "From White's side: +1 = White wins, 0 = equal, −1 = Black wins", true),
+      tile("Value", signed(q, 3), VALUE, true),
       tile("Most visited", best ? best.san : "–", "The move Leela would play now"),
       tile("Best value", value ? value.san : "–", "Highest value among the moves with at least 1% of the visits. If it is not the most visited one, Leela may change her mind"),
       tile("Visits", number(s.nodes), "Including those kept from the search of the previous positions"),
@@ -237,18 +245,18 @@
   // ---- The four engines ----
   function drawEngines() {
     const h = game ? game.headers : {}, ply = plyOf(shown()), rows = [];
-    const add = (name, value, m) => rows.push(el("tr", {}, el("td", {}, name), el("td", {}, value == null ? "–" : Math.abs(value) === 99 ? (value > 0 ? "+" : "−") + "mate" : signed(value)),
+    const add = (name, value, m) => rows.push(el("tr", {}, el("td", {}, name), el("td", {}, value == null ? "–" : Math.abs(value) === 99 ? (value > 0 ? "+" : "−") + (m.mate || "mate") : signed(value)),
       el("td", {}, m.depth || "–"), el("td", {}, m.nodes ? number(m.nodes) : "–"), el("td", {}, m.speed || "–"), el("td", { className: "l" }, m.next || "–")));
     const first = pv => (/^\s*\d+\.(?:\.\.)?\s*(\S+)/.exec(pv || "") || [])[1];
     // The small files are newer than the lists, but only good for the position which is played now
     const evalOf = which => {
       const m = newest[which], n = m && /^\s*(\d+)\.(\.\.)?/.exec(m.pv || "");
-      return n && follow && 2 * n[1] + (n[2] ? 1 : 0) === ply ? m : kibitz(which).get(ply);
+      return n && follow && 2 * n[1] + (n[2] ? 1 : 0) === ply ? scored(m, 1) : kibitz(which).get(ply);
     };
     const l = evalOf(0), s = evalOf(1);
-    if (data()) add("Leela", l ? +l.eval : null, { depth: `${search.depth}/${search.seldepth}`, nodes: search.nodes, speed: number(search.nps) + "/s", next: search.moves[0] && search.moves[0].san });
+    if (data()) add("Leela", l ? l.eval : null, { mate: l && l.mate, depth: `${search.depth}/${search.seldepth}`, nodes: search.nodes, speed: number(search.nps) + "/s", next: search.moves[0] && search.moves[0].san });
     else add("Leela", l ? l.eval : null, l ? { ...l, next: first(l.pv) } : {});
-    add("Stockfish", s ? +s.eval : null, s ? { ...s, next: first(s.pv) } : {});
+    add("Stockfish", s ? s.eval : null, s ? { ...s, next: first(s.pv) } : {});
     for (const w of [true, false]) {
       const m = (game && lastOf(w)) || {};
       add((w ? h.White : h.Black) || "?", pawns(m), m.book ? { next: "book" } : { depth: m.d ? m.d + "/" + (m.sd || m.d) : "", nodes: m.n, speed: m.s ? number(m.s) + "/s" : "", next: m.m ? m.m + " (played)" : "" });
