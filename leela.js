@@ -151,7 +151,8 @@
   function wideWdl(v) {
     return el("div", { className: "wide" }, wdlBar(v), el("span", {}, `White wins ${percent(v[0] / 10)} · draw ${percent(v[1] / 10)} · Black wins ${percent(v[2] / 10)}`));
   }
-  const VALUE = "From White's side: +1 = White wins, 0 = equal, −1 = Black wins";
+  const VALUE = "Expected score of White: 1 = White wins, 0.5 = equal, 0 = Black wins";
+  const score = x => x == null ? "–" : ((1 + x) / 2).toFixed(3);     // from win minus loss of White
   function drawSearch() {
     const ok = data(), old = !ok && kibitz(0).get(plyOf(shown()));
     const pos = parseFen(shown());
@@ -161,7 +162,7 @@
     $("more").textContent = "";
     if (!ok) {
       $("tiles").replaceChildren(...old
-        ? [early == null ? tile("Evaluation", signed(old.eval), "", true) : tile("Value", signed(early, 3), VALUE, true), tile("Visits", number(old.nodes)), tile("Speed", old.speed), tile("Depth", old.depth), tile("Tablebase hits", number(old.tbhits)),
+        ? [early == null ? tile("Evaluation", signed(old.eval), "", true) : tile("Value", score(early), VALUE, true), tile("Visits", number(old.nodes)), tile("Speed", old.speed), tile("Depth", old.depth), tile("Tablebase hits", number(old.tbhits)),
           ...(old.wdl ? [wideWdl(old.wdl.split(" ").map(Number))] : [])]
         : [el("span", { className: "note" }, follow ? "Waiting for Leela to search this position…" : "Leela gave no numbers for this position.")]);
       $("lines").append(el("div", { className: "note" }, old ? old.pv : "–"));
@@ -176,7 +177,7 @@
     const value = s.moves.filter(m => m.share >= 1 && m.Q != null).sort((a, b) => b.Q - a.Q)[0];
 
     $("tiles").replaceChildren(
-      tile("Value", signed(q, 3), VALUE, true),
+      tile("Value", score(q), VALUE, true),
       tile("Most visited", best ? best.san : "–", "The move Leela would play now"),
       tile("Best value", value ? value.san : "–", "Highest value among the moves with at least 1% of the visits. If it is not the most visited one, Leela may change her mind"),
       tile("Visits", number(s.nodes), "Including those kept from the search of the previous positions"),
@@ -195,11 +196,11 @@
         el("td", {}, key, el("button", { onclick: e => { e.stopPropagation(); enter(m.move, 1); } }, m.san), " ", el("span", { className: "tag" }, tag)),
         el("td", { className: "l" }, el("div", { className: "share", title: m.N.toLocaleString("en") + " visits" }, el("div", { className: "track" }, bar, mark), el("span", {}, percent(m.share)))),
         el("td", {}, m.P == null ? "–" : percent(m.P)),
-        el("td", {}, m.Q == null ? "–" : signed(w * m.Q, 3)),
+        el("td", {}, m.Q == null ? "–" : score(w * m.Q)),
         el("td", { className: "l" }, m.wdl ? wdlBar(m.wdl) : "–"),
         el("td", {}, m.M == null ? "–" : Math.round(m.M / 2)),
-        el("td", { hidden: !first }, m.V == null ? "–" : signed(w * m.V, 2)),
-        el("td", {}, m.U == null ? "–" : m.U.toFixed(3)));
+        el("td", { hidden: !first }, m.V == null ? "–" : score(w * m.V)),
+        el("td", {}, m.U == null ? "–" : (m.U / 2).toFixed(3)));
       row.onclick = () => enter(m.move, 1);
       $("rows").append(row);
     }
@@ -220,7 +221,7 @@
       pos = play(pos, u);
     });
     const key = el("span", { className: "key" }); key.style.background = colour(m.move);
-    return el("div", { className: "line" }, el("span", {}, key, m.Q == null ? "–" : signed(search.sign * m.Q, 3)), text);
+    return el("div", { className: "line" }, el("span", {}, key, m.Q == null ? "–" : score(search.sign * m.Q)), text);
   }
   // What she thought, at the end of her previous search, about the replies to the move she liked best
   function drawBefore() {
@@ -237,7 +238,7 @@
       if (m.P != null) mark.style.left = `min(${m.P}%, calc(100% - 2px))`; else mark.hidden = true;
       return el("tr", { style: "cursor:default" }, el("td", {}, el("b", {}, m.san || m.move)),
         el("td", { className: "l" }, el("div", { className: "share", title: m.N.toLocaleString("en") + " visits" }, el("div", { className: "track" }, bar, mark), el("span", {}, percent(share)))),
-        el("td", {}, m.P == null ? "–" : percent(m.P)), el("td", {}, m.Q == null ? "–" : signed(w * m.Q, 3)), el("td", {}, m.M == null ? "–" : Math.round(m.M / 2)));
+        el("td", {}, m.P == null ? "–" : percent(m.P)), el("td", {}, m.Q == null ? "–" : score(w * m.Q)), el("td", {}, m.M == null ? "–" : Math.round(m.M / 2)));
     }));
   }
   function enter(move, ply) { line = { move, ply }; draw(); }
@@ -315,7 +316,7 @@
     const top = Object.keys(colours), pos = search.moves;
     const series = top.map(move => ({ name: (pos.find(m => m.move === move) || { san: move }).san, colour: colour(move), join: false,
       values: points.map(p => p[3][move] == null ? null : 100 * p[3][move]), text: percent }));
-    box.head = i => `${xs[i].toFixed(1)} s · ${number(points[i][1])} visits` + (points[i][2] == null ? "" : ` · value ${signed(search.sign * points[i][2], 3)}`);
+    box.head = i => `${xs[i].toFixed(1)} s · ${number(points[i][1])} visits` + (points[i][2] == null ? "" : ` · value ${score(search.sign * points[i][2])}`);
     legend($("shareKey"), series);
     chart(box, { height: 170, xs, series, x: v => (v - from) / span, y: v => v / 100, yTicks: [0, 25, 50, 75, 100].map(v => [v, v + "%"]),
       xTicks: [0, .25, .5, .75, 1].map(f => [from + f * span, (from + f * span).toFixed(span < 8 ? 1 : 0) + " s"]).slice(0, 5), label: "Share of the visits of the main moves during the search" });
