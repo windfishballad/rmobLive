@@ -157,10 +157,12 @@
           ...(old.wdl ? [wideWdl(old.wdl.split(" ").map(Number))] : [])]
         : [el("span", { className: "note" }, follow ? "Waiting for Leela to search this position…" : "Leela gave no numbers for this position.")]);
       $("lines").append(el("div", { className: "note" }, old ? old.pv : "–"));
-      $("rows").append(el("tr", {}, el("td", { colSpan: 8, className: "note" }, old ? "The visits of each move were not recorded here: the page was not running yet." : "–")));
+      $("rows").append(el("tr", {}, el("td", { colSpan: 8, className: "note" }, old ? "The visits of each move were not recorded for this position." : "–")));
       return;
     }
-    const s = search, w = s.sign, root = s.root || {}, best = s.moves[0];
+    const s = search, w = s.sign;
+    $("tiles").dataset.seq = s.seq;
+    const root = s.root || {}, best = s.moves[0];
     const q = root.Q == null ? null : w * root.Q;
     // moves with next to no visits have no reliable value
     const value = s.moves.filter(m => m.share >= 1 && m.Q != null).sort((a, b) => b.Q - a.Q)[0];
@@ -217,7 +219,7 @@
     const l = data() && search.last;
     $("before").hidden = !(l && l.after && l.moves && l.moves.length);
     if ($("before").hidden) return;
-    const right = keyOf(l.after) === keyOf(search.fen), w = parseFen(l.after).white ? 1 : -1, total = l.moves.reduce((n, m) => n + m.N, 0) || 1;
+    const right = keyOf(l.after) === keyOf(search.fen), w = parseFen(l.after).white ? 1 : -1, total = l.total || l.moves.reduce((n, m) => n + m.N, 0) || 1;
     const next = plyOf(l.after) === plyOf(search.fen);
     $("beforeNote").textContent = right ? `Leela expected ${l.san}, and it was played. The replies as she saw them then:`
       : next ? `Leela expected ${l.san}, but another move was played. The replies to ${l.san}:` : `In an earlier position Leela expected ${l.san}. The replies to it:`;
@@ -366,15 +368,74 @@
     $("info").textContent = [h.Round && "Round " + h.Round, h.TimeControl, h.Opening && h.Opening + (h.Variation ? ", " + h.Variation : ""), running() ? "" : h.Result].filter(Boolean).join(" · ");
     document.title = "Leela on " + (h.White || "?") + " – " + (h.Black || "?");
   }
+  // ---- Where the numbers come from ----
+  // The private server answers with what is new since the last question
+  async function fromServer(wanted, have) {
+    const r = await fetch(`leela-data?key=${encodeURIComponent(wanted)}&seq=${have}&have=${version}`);
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }
+  // On a web server with files only (made by publish.py), the page puts together the same answer.
+  // <body data-site="../"> says where the files of TCEC are
+  const SITE = document.body.dataset.site;
+  const files = {}, kept = new Map();
+  let now = null, before = null, seen = 0, past = { positions: {} }, moved = performance.now(), good = performance.now(), count = 0;
+  // The file if it is time to look (pause in seconds) and it has changed, else null
+  async function get(address, pause) {
+    const f = files[address] ??= { due: 0, stamp: "" }, t = performance.now();
+    if (t < f.due) return null;
+    f.due = t + 1000 * pause * (document.hidden ? 8 : 1);
+    const r = await fetch(address, { cache: "no-cache" });      // the web server only sends it again if it is new
+    if (!r.ok) throw new Error(r.status);
+    const stamp = r.headers.get("ETag") || r.headers.get("Last-Modified");
+    if (stamp && stamp === f.stamp) return null;
+    const data = await r.json();
+    f.stamp = stamp;
+    f.age = Math.max(0, new Date(r.headers.get("Date")) - new Date(r.headers.get("Last-Modified"))) || 0;   // both from its clock
+    return data;
+  }
+  async function fromFiles(wanted, have) {
+    const n = await get("now.json", 2);
+    if (n && (!now || n.seq !== now.seq)) { if (now && now.fen !== n.fen) before = now; now = n; seen = performance.now(); }
+    const tcec = { version: count, now: newest.slice() };
+    let game = null, changed = false;
+    const ask = (name, pause, use) => get(SITE + name, pause).then(d => { good = performance.now(); if (d) use(d); }, () => {});
+    const behind = now && !fens.some(f => keyOf(f) === keyOf(now.fen));       // there is a new move
+    if (behind && files[SITE + "live.json"]) files[SITE + "live.json"].due = Math.min(files[SITE + "live.json"].due, files[SITE + "live.json"].soon || 0);
+    await Promise.all([
+      ask("live.json", 10, d => { game = { headers: d.Headers || {}, moves: d.Moves || [] }; moved = performance.now() - files[SITE + "live.json"].age; changed = true; }),
+      ask("data.json", 4, d => { tcec.now[0] = d; }), ask("data1.json", 4, d => { tcec.now[1] = d; }),
+      ask("liveeval.json", 15, d => { fileEvals[0] = d; changed = true; }), ask("liveeval1.json", 15, d => { fileEvals[1] = d; changed = true; })]);
+    const l = files[SITE + "live.json"];
+    if (l.due !== l.last) { l.last = l.due; l.soon = performance.now() + 2000 * (document.hidden ? 8 : 1); }
+    if (game) fileGame = game;
+    if (changed && fileGame) { count++; tcec.version = count; tcec.game = fileGame; tcec.evals = fileEvals.slice(); }
+    tcec.age = (performance.now() - moved) / 1000;
+    tcec.silent = (performance.now() - good) / 1000;
+    const answer = { tcec, live: now && { fen: now.fen, age: (performance.now() - seen) / 1000 } };
+    let entry = !wanted || (now && wanted === keyOf(now.fen)) ? now : null;
+    if (!entry && follow && before && wanted === keyOf(before.fen)) entry = before;   // until the game file has the new move
+    if (!entry) {
+      if (!past.positions[wanted] || !now || past.game !== now.game) past = await get("past.json", 4).catch(() => null) || past;
+      const name = past.positions[wanted];
+      if (name && !kept.has(name)) { const d = await get(name, 10).catch(() => null); if (d) kept.set(name, d); }
+      entry = kept.get(name);
+    }
+    if (entry) {
+      answer.seq = entry.seq;
+      if (String(entry.seq) !== have) answer.search = structuredClone(entry);    // the page changes it
+    }
+    return answer;
+  }
+  let fileGame = null, fileEvals = [null, null];
+
   let busy = false, again = false;
   async function poll() {
     if (busy) { again = true; return; }
     busy = true;
     try {
       const wanted = follow && (!game || ahead()) ? "" : keyOf(fens[at]);
-      const r = await fetch(`leela-data?key=${encodeURIComponent(wanted)}&seq=${wanted === searchKey || !wanted ? seq : ""}&have=${version}`);
-      if (!r.ok) throw new Error(r.status);
-      const a = await r.json(), t = a.tcec;
+      const a = await (SITE == null ? fromServer : fromFiles)(wanted, wanted === searchKey || !wanted ? seq : ""), t = a.tcec;
       failed = 0;
       live = a.live && { ...a.live, at: performance.now() };
       let changed = false;
@@ -402,7 +463,8 @@
     if (f) { e.preventDefault(); $(f).click(); }
   });
   addEventListener("resize", () => { drawShare(); drawGame(); });
-  setInterval(poll, 500);
+  setInterval(poll, 500);                     // get() decides which files are looked at
+  addEventListener("visibilitychange", () => { if (!document.hidden) { for (const k in files) files[k].due = 0; poll(); } });
   setInterval(() => { if (running()) drawPlayers(); }, 500);
   poll();
 })();

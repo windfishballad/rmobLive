@@ -24,6 +24,10 @@ Then open http://localhost:8000. VS Code forwards the port. Without it, connect 
 - The game and the evaluations come from the public files of tcec-chess.com, downloaded only while the page is open.
 - Values are from White's side. Click a move of a line to see it on the board, Escape to leave the line.
 
+### On a web server
+
+`python3 publish.py FEED FOLDER` makes this page for a web server which only hands out files: the page itself, `now.json`, and one file for each past position of the game. Keep it running and copy FOLDER to the web server at every change, `now.json` last. The browser gets `live.json`, `data.json` and the other files of TCEC from `../`, another place is given with `--site`. The cutechess games are not part of it.
+
 The tablebases, their explanations and the public site are another project: [rmobView](https://github.com/windfishballad/rmobView).
 
 `pieces.svg` comes from cutechess (C. Burnett and others, CC BY-SA 3.0).

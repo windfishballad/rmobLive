@@ -26,6 +26,21 @@ def key(fen):
     return " ".join((fields[0], fields[1], fields[5] if len(fields) > 5 else "1"))
 
 
+def update(entry, data, points=POINTS):
+    """Adds an update to what is known of its position (None if it is new)"""
+    total = sum(m["N"] for m in data["moves"]) or 1
+    moves = sorted(data["moves"], key=lambda m: -m["N"])
+    point = [data["time"], data["nodes"], data.get("root", {}).get("Q"),
+             {m["move"]: round(m["N"] / total, 4) for m in moves[:TOP]}]
+    if entry is None or entry["series"][-1][0] > data["time"]:   # new position, or a new search of it
+        entry = {"series": []}
+    series = entry["series"]
+    series.append(point)
+    if len(series) > points:       # keep the whole search, with half of the points
+        del series[1:-1:2]
+    return entry
+
+
 class Search:
     """Follows the file of Leela and remembers the searches"""
 
@@ -51,18 +66,10 @@ class Search:
         self.add(json.loads(self.path.read_text(encoding="utf-8")), stat.st_mtime)
 
     def add(self, data, when):
-        name, total = key(data["fen"]), sum(m["N"] for m in data["moves"]) or 1
-        moves = sorted(data["moves"], key=lambda m: -m["N"])
-        point = [data["time"], data["nodes"], data.get("root", {}).get("Q"),
-                 {m["move"]: round(m["N"] / total, 4) for m in moves[:TOP]}]
+        name = key(data["fen"])
         with self.lock:
-            entry = self.found.pop(name, None)
-            if entry is None or entry["series"][-1][0] > data["time"]:   # new position, or a new search of it
-                entry = {"series": []}
-            series = entry["series"]
-            series.append(point)
-            if len(series) > POINTS:       # keep the whole search, with half of the points
-                del series[1:-1:2]
+            entry = update(self.found.get(name), data)
+            self.found.pop(name, None)
             entry.update(data=data, when=when)
             self.found[name] = entry
             self.last = name
