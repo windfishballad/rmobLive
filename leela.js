@@ -151,8 +151,8 @@
   function wideWdl(v) {
     return el("div", { className: "wide" }, wdlBar(v), el("span", {}, `White wins ${percent(v[0] / 10)} · draw ${percent(v[1] / 10)} · Black wins ${percent(v[2] / 10)}`));
   }
-  const VALUE = "Expected score of White: 1 = White wins, 0.5 = equal, 0 = Black wins";
-  const score = x => x == null ? "–" : ((1 + x) / 2).toFixed(3);     // from win minus loss of White
+  const VALUE = "White's wins minus losses: +1 = White wins, 0 = equal, −1 = Black wins";
+  const score = x => x == null ? "–" : (Math.abs(x) < .0005 ? "0.000" : signed(x, 3));     // win minus loss of White
   function drawSearch() {
     const ok = data(), old = !ok && kibitz(0).get(plyOf(shown()));
     const pos = parseFen(shown());
@@ -200,7 +200,7 @@
         el("td", { className: "l" }, m.wdl ? wdlBar(m.wdl) : "–"),
         el("td", {}, m.M == null ? "–" : Math.round(m.M / 2)),
         el("td", { hidden: !first }, m.V == null ? "–" : score(w * m.V)),
-        el("td", {}, m.U == null ? "–" : (m.U / 2).toFixed(3)));
+        el("td", {}, m.U == null ? "–" : m.U.toFixed(3)));
       row.onclick = () => enter(m.move, 1);
       $("rows").append(row);
     }

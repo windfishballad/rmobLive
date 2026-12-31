@@ -92,12 +92,12 @@ td button { font: inherit; font-weight: 600; color: inherit; background: none; b
   </section>
   <aside>
     <div class="card"><h2><span id="who">Leela</span><small id="fresh"></small></h2><div class="tiles" id="tiles"></div></div>
-    <div class="card"><h2>Moves <small>bar: share of the visits · upright mark: policy, her first instinct · value: expected score of White, 0 to 1</small></h2>
-      <div class="scroll"><table><thead><tr><th>Move</th><th class="l" style="width:34%">Visits</th><th>Policy</th><th title="Expected score of White: 1 = White wins, 0.5 = equal, 0 = Black wins">Value</th><th class="l">Win / draw / loss</th><th title="Expected length of the rest of the game, in moves">Moves left</th><th id="first-look" title="Value the net gave this move at first sight">First look</th><th title="Bonus for moves not searched much yet: the search goes where value + bonus is highest">Bonus</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="card"><h2>Moves <small>bar: share of the visits · upright mark: policy, her first instinct · value: +1 White wins, −1 Black wins</small></h2>
+      <div class="scroll"><table><thead><tr><th>Move</th><th class="l" style="width:34%">Visits</th><th>Policy</th><th title="White's wins minus losses: +1 = White wins, 0 = equal, −1 = Black wins">Value</th><th class="l">Win / draw / loss</th><th title="Expected length of the rest of the game, in moves">Moves left</th><th id="first-look" title="Value the net gave this move at first sight">First look</th><th title="Bonus for moves not searched much yet: the search goes where value + bonus is highest">Bonus</th></tr></thead><tbody id="rows"></tbody></table></div>
       <button id="more"></button></div>
     <div class="card"><h2>Lines <small>click a move to see it on the board</small></h2><div id="lines"></div></div>
     <div class="card" id="before" hidden><h2>Before this move <small id="beforeNote"></small></h2>
-      <div class="scroll"><table><thead><tr><th id="beforeWhat">Reply</th><th class="l" style="width:45%">Visits</th><th>Policy</th><th title="Expected score of White: 1 = White wins, 0.5 = equal, 0 = Black wins">Value</th><th>Moves left</th></tr></thead><tbody id="beforeRows"></tbody></table></div></div>
+      <div class="scroll"><table><thead><tr><th id="beforeWhat">Reply</th><th class="l" style="width:45%">Visits</th><th>Policy</th><th title="White's wins minus losses: +1 = White wins, 0 = equal, −1 = Black wins">Value</th><th>Moves left</th></tr></thead><tbody id="beforeRows"></tbody></table></div></div>
     <div class="card"><h2>Where the visits go during this search</h2><div class="legend" id="shareKey"></div><div class="chart" id="share"></div></div>
     <div class="card"><h2>Evaluation during the game <small>+1 White wins, −1 Black wins · click to go there</small></h2><div class="legend" id="gameKey"></div><div class="chart" id="graph"></div></div>
   </aside>

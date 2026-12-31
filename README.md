@@ -22,7 +22,7 @@ Then open http://localhost:8000. VS Code forwards the port. Without it, connect 
 
 - Her search is read from `~/leela-feed/lc0-bt6.json` (another file: `--leela FILE`), which must be rewritten at every update. The searches are remembered while the server runs, so you can go back to them; before that only the public numbers of TCEC are shown.
 - The game and the evaluations come from the public files of tcec-chess.com, downloaded only while the page is open.
-- The value is White's expected score, from 0 to 1. The evaluations in pawns are from White's side too. Click a move of a line to see it on the board, Escape to leave the line.
+- The value is White's wins minus losses, from −1 to +1, as in the graph of the evaluations. The evaluations in pawns are from White's side too. Click a move of a line to see it on the board, Escape to leave the line.
 
 ### On a web server
 
