@@ -293,7 +293,7 @@
       cross.setAttribute("x1", at); cross.setAttribute("x2", at); cross.setAttribute("visibility", "visible");
       const lines = series.filter(o => o.values[i] != null).map(o => {
         const key = el("span", { className: "key" }); key.style.background = o.colour;
-        return el("div", {}, key, `${o.name} ${o.text(o.values[i])}`);
+        return el("div", {}, key, `${o.name} ${o.text(o.values[i])}${o.more ? o.more(i) : ""}`);
       });
       tip.replaceChildren(el("b", {}, box.head(i)), ...lines);
       tip.hidden = false;
@@ -321,6 +321,10 @@
     chart(box, { height: 170, xs, series, x: v => (v - from) / span, y: v => v / 100, yTicks: [0, 25, 50, 75, 100].map(v => [v, v + "%"]),
       xTicks: [0, .25, .5, .75, 1].map(f => [from + f * span, (from + f * span).toFixed(span < 8 ? 1 : 0) + " s"]).slice(0, 5), label: "Share of the visits of the main moves during the search" });
   }
+  // lc0 makes pawns from its chances w and l of a win and a loss: with a = ln(1/l - 1) and b = ln(1/w - 1), pawns = (a - b) / (a + b).
+  // 2 / (a + b) is large when few games are drawn. Both together give the chances back
+  const spread = (w, l) => { const odds = x => Math.log(1 / Math.min(.99, Math.max(.006, x)) - 1), s = 2 / (odds(w) + odds(l)); return s > 0 ? Math.min(.85, s) : .85; };
+  const fromPawns = (v, s) => 1 / (1 + Math.exp((1 - v) / s)) - 1 / (1 + Math.exp((1 + v) / s));
   function drawGame() {
     const box = $("graph");
     if (!game || !game.moves.length) { box.replaceChildren(); return; }
@@ -331,15 +335,25 @@
       { name: "Stockfish", colour: "var(--s2)", values: fens.map(f => (kib[1].get(plyOf(f)) || { eval: null }).eval), text },
       ...[true, false].map(w => ({ name: (w ? h.White : h.Black) || "?", colour: w ? "var(--s3)" : "var(--s4)", join: true, text,
         values: fens.map((f, i) => i && byWhite(i - 1) === w ? pawns(game.moves[i - 1]) : null) }))];
+    // Everything as wins minus losses, 1 to -1. Leela says it herself. The pawns of the others are read as if they were hers: with
+    // her formula (WDL_mu of lc0), and as drawish as the position is for her
+    const chances = fens.map(f => { const m = kib[0].get(plyOf(f)), w = m && m.wdl ? m.wdl.split(" ").map(x => x / 1000) : []; return w.length === 3 && !w.some(isNaN) ? w : null; });
+    const spreads = chances.map(w => w && spread(w[0], w[2])), known = spreads.find(x => x);
+    for (let i = 0; i < spreads.length; i++) spreads[i] = spreads[i] || spreads[i - 1] || known || .35;
+    for (const o of series) {
+      const said = o.values;
+      o.values = said.map((v, i) => v == null ? null : Math.abs(v) === 99 ? Math.sign(v) : o === series[0] && chances[i] ? chances[i][0] - chances[i][2] : fromPawns(v, spreads[i]));
+      o.more = i => said[i + start] == null ? "" : ` (${text(said[i + start])}${Math.abs(said[i + start]) === 99 ? "" : " pawns"})`;
+      o.text = v => v ? signed(v) : "0.00";
+    }
     const start = Math.max(0, xs.findIndex(i => series.some(o => o.values[i] != null)));   // without the book
     const cut = list => list.slice(start), shownXs = cut(xs), span = Math.max(n - start, 1);
     for (const o of series) o.values = cut(o.values);
-    const squash = v => .5 + .5 * Math.tanh(v / 3);
     box.head = i => { const m = game.moves[shownXs[i] - 1]; return m ? moveNumber(shownXs[i] - 1) + m.m : "Start"; };
     legend($("gameKey"), series);
     const step = Math.max(1, Math.ceil(span / 2 / 8)), ticks = [];
     for (let i = start; i <= n; i++) if (fens[i].split(" ")[1] === "w" && +fens[i].split(" ")[5] % step === 0) ticks.push([i, fens[i].split(" ")[5]]);
-    chart(box, { height: 190, xs: shownXs, series, x: v => (v - start) / span, y: squash, yTicks: [5, 2, 1, 0, -1, -2, -5].map(v => [v, v ? signed(v, 0) : "0"]),
+    chart(box, { height: 190, xs: shownXs, series, x: v => (v - start) / span, y: v => (1 + v) / 2, yTicks: [1, .5, 0, -.5, -1].map(v => [v, v ? signed(v, 1) : "0"]),
       xTicks: ticks, cursor: ahead() && follow ? null : at >= start ? at : null, onclick: i => go(shownXs[i]), label: "Evaluations of the four engines during the game" });
   }
   const moveNumber = i => fens[i].split(" ")[5] + (byWhite(i) ? ". " : "… ");
