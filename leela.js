@@ -325,10 +325,17 @@
   // 2 / (a + b) is large when few games are drawn. Both together give the chances back
   const spread = (w, l) => { const odds = x => Math.log(1 / Math.min(.99, Math.max(.006, x)) - 1), s = 2 / (odds(w) + odds(l)); return s > 0 ? Math.min(.85, s) : .85; };
   const fromPawns = (v, s) => 1 / (1 + Math.exp((1 - v) / s)) - 1 / (1 + Math.exp((1 + v) / s));
+  // The lists get a position when it is over, and a little later. The small files have the one which is played now: they are kept until then
+  const lately = [new Map(), new Map()];
+  function soFar(which) {
+    const m = newest[which], n = m && /^\s*(\d+)\.(\.\.)?/.exec(m.pv || "");
+    if (n) lately[which].set(2 * n[1] + (n[2] ? 1 : 0), scored(m, 1));
+    return new Map([...lately[which], ...kibitz(which)]);
+  }
   function drawGame() {
     const box = $("graph");
     if (!game || !game.moves.length) { box.replaceChildren(); return; }
-    const h = game.headers, xs = fens.map((f, i) => i), n = Math.max(fens.length - 1, 1), kib = [kibitz(0), kibitz(1)];
+    const h = game.headers, xs = fens.map((f, i) => i), n = Math.max(fens.length - 1, 1), kib = [soFar(0), soFar(1)];
     const text = v => Math.abs(v) === 99 ? (v > 0 ? "+" : "−") + "mate" : signed(v);
     const series = [
       { name: "Leela", colour: "var(--s1)", values: fens.map(f => (kib[0].get(plyOf(f)) || { eval: null }).eval), text },
@@ -384,7 +391,7 @@
     const other = !game || g.headers.GameStartTime !== game.headers.GameStartTime || g.headers.White !== game.headers.White;
     game = g;
     fens = [g.headers.FEN || START, ...g.moves.map(m => m.fen)];
-    if (other) follow = true;
+    if (other) { follow = true; for (const seen of lately) seen.clear(); }
     if (follow || at >= fens.length) at = fens.length - 1;
     const h = g.headers;
     $("title").textContent = h.Event || "What Leela sees";
