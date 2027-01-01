@@ -2,6 +2,8 @@
 
 Shows cutechess games running on this server in a web browser: board, clocks, moves, evaluations, tablebase hits and the reset mobility accrual.
 
+Reset mobility was invented by Aloril of the TCEC, the Top Chess Engine Championship: see [R-Mobility](https://wiki.chessdom.org/R-Mobility) on the TCEC wiki. The generated tablebases can be browsed and downloaded at [rmob.ai](https://rmob.ai).
+
 Start it (it goes on if the SSH connection is lost):
 
     tmux new-session -d -s rmoblive 'cd ~/rmobLive && python3 server.py'
